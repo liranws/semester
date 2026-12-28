@@ -398,3 +398,195 @@ function start(){
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();
+/* ===== פודקאסט והקראה =====
+   Podcast bar for each chapter (study/pod/cNN.mp4 + cNN.txt + index.json) and a "read this page" button for every tab. */
+(() => {
+  const BASE = 'study/pod/', store = { get(k, d) { try { const v = localStorage.getItem('pod:' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('pod:' + k, JSON.stringify(v)); } catch (e) {} } };
+  const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const btn = (txt, label, fn, cls) => { const b = mk('button', cls || '', txt); b.type = 'button'; if (label) { b.setAttribute('aria-label', label); b.title = label; } b.onclick = fn; return b; };
+  const mmss = s => { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  const css = mk('style'); css.textContent = `
+.podbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;background:var(--s-card,#fff);color:inherit;border-radius:14px;padding:9px 12px;margin:10px 0;box-shadow:0 2px 10px rgba(0,0,0,.07);font-size:15px}
+.podbar button,.podbar select,#rdbar button,#rdbar select{font:inherit;font-size:14px;color:inherit;background:var(--s-chip,var(--chip,#EDF1F0));border:0;border-radius:99px;min-height:40px;min-width:40px;padding:0 12px;cursor:pointer}
+.podbar .pp,#rdbar .pp{background:var(--ink,#1D2B4F);color:var(--paper,#fff);font-weight:700;padding:0 18px}
+.podbar .ti{flex:1 1 180px;min-width:0;line-height:1.35}.podbar .ti b{display:block}.podbar .ti small{color:var(--s-mut,#5B6470);font-size:13px}
+.podbar .sk{flex:1 1 100%;display:flex;align-items:center;gap:10px;direction:ltr;font-variant-numeric:tabular-nums;font-size:13px}.podbar .sk input{flex:1;min-width:0;accent-color:var(--vb,#2457C5);height:24px}
+.podbar .tx{flex:1 1 100%;max-height:300px;overflow:auto;white-space:pre-line;line-height:1.75;border-top:1px solid var(--s-line,#CCD6D3);padding-top:8px;margin:0}
+.podbar [hidden],#rdbar[hidden],.podbar[hidden]{display:none!important}
+#rdbar{position:fixed;z-index:95;inset-inline:0;bottom:calc(12px + env(safe-area-inset-bottom,0px));margin:0 auto;width:max-content;max-width:calc(100vw - 20px);display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;padding:8px 10px;border-radius:22px;background:var(--card,#fff);color:var(--ink,#1D2B4F);box-shadow:0 10px 34px rgba(0,0,0,.28);font:15px/1.4 system-ui,Arial,sans-serif;direction:rtl}
+#rdbar span{padding:0 6px;max-width:min(60vw,420px)}
+body:not(.studymode)~#rdbar{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+.rdnow{outline:3px solid var(--vb,#2457C5)!important;outline-offset:4px;border-radius:6px}
+@media print{.podbar,#rdbar{display:none}}`;
+  document.head.appendChild(css);
+
+  /* ---------- podcast ---------- */
+  let API = null, IX = null, bar = null, ep = null, url = '', want = 0, saved = 0, ui = {};
+  const au = new Audio(); au.preload = 'auto';
+  const chap = () => API ? API.D.chapters[API.cur()] : null;
+  const has = id => IX && IX.find(x => x.id === id);
+  async function load(e) {
+    const my = ++want; ep = e; saved = 0; ui.msg = 'טוען…'; paint();
+    const r = await fetch(BASE + e.id + '.mp4'); if (!r.ok) throw Error('load');
+    const b = await r.blob(); if (my !== want) return false;
+    if (url) URL.revokeObjectURL(url);
+    url = URL.createObjectURL(new Blob([b], { type: 'audio/mp4' })); au.src = url; au.load();
+    await new Promise((ok, no) => { au.onloadedmetadata = ok; au.onerror = () => no(Error('decode')); });
+    const t = store.get('t|' + API.D.key + '|' + e.id, 0); if (t > 5 && t < au.duration - 10) au.currentTime = t;
+    au.playbackRate = store.get('rate', 1); ui.msg = ''; paint(); return true;
+  }
+  async function play(e) {
+    stopRead();
+    try {
+      if (!ep || ep.id !== e.id || !au.src) { if (!await load(e)) return; }
+      au.playbackRate = store.get('rate', 1); await au.play(); ui.msg = ''; media();
+    } catch (x) { ui.msg = x && x.name === 'NotAllowedError' ? 'מוכן. לחץ שוב על נגן' : 'ההקלטה לא נטענה. נסה שוב'; if (!(x && x.name === 'NotAllowedError')) { au.removeAttribute('src'); } }
+    paint();
+  }
+  function media() { try { navigator.mediaSession.metadata = new MediaMetadata({ title: ep.n + ': ' + ep.t, artist: API.D.course }); [['play', () => au.play()], ['pause', () => au.pause()], ['seekbackward', () => jump(-15)], ['seekforward', () => jump(15)]].forEach(a => navigator.mediaSession.setActionHandler(a[0], a[1])); } catch (e) {} }
+  const jump = d => { if (au.src && au.duration) au.currentTime = Math.min(au.duration - .2, Math.max(0, au.currentTime + d)); };
+  function keep() { if (ep && au.src && au.duration) { const end = au.currentTime > au.duration - 10; store.set('t|' + API.D.key + '|' + ep.id, end ? 0 : Math.round(au.currentTime)); if (end) store.set('ok|' + API.D.key + '|' + ep.id, 1); } }
+  function build() {
+    bar = mk('section', 'podbar'); bar.setAttribute('aria-label', 'פודקאסט');
+    ui.pp = btn('', '', () => { const c = shown(); if (!c) return; if (ep && ep.id === c.id && au.src && !au.paused) au.pause(); else play(c); }, 'pp');
+    ui.ti = mk('div', 'ti'); ui.b = mk('b'); ui.s = mk('small'); ui.ti.append(ui.b, ui.s);
+    ui.here = btn('לפרק שפתוח עכשיו', '', () => { const c = has(chap().id); if (c) play(c); });
+    ui.back = btn('15 −', '15 שניות אחורה', () => jump(-15)); ui.fwd = btn('+ 15', '15 שניות קדימה', () => jump(15));
+    ui.rate = mk('select'); ui.rate.setAttribute('aria-label', 'מהירות'); [.8, 1, 1.15, 1.25, 1.5, 1.75, 2].forEach(r => { const o = mk('option', '', '×' + r); o.value = r; ui.rate.append(o); });
+    ui.rate.value = store.get('rate', 1); ui.rate.onchange = () => { store.set('rate', +ui.rate.value); au.playbackRate = +ui.rate.value; };
+    ui.txb = btn('תמליל', '', async () => { const c = shown(); if (!ui.tx.hidden) { ui.tx.hidden = true; paint(); return; } ui.tx.hidden = false; await text(c); paint(); });
+    ui.sk = mk('div', 'sk'); ui.a = mk('span', '', '0:00'); ui.z = mk('span'); ui.r = mk('input'); ui.r.type = 'range'; ui.r.min = 0; ui.r.max = 1000; ui.r.value = 0; ui.r.setAttribute('aria-label', 'מיקום בהקלטה');
+    ui.r.oninput = () => { if (au.duration) au.currentTime = ui.r.value / 1000 * au.duration; }; ui.sk.append(ui.a, ui.r, ui.z);
+    ui.tx = mk('p', 'tx'); ui.tx.hidden = true;
+    bar.append(ui.pp, ui.ti, ui.here, ui.back, ui.fwd, ui.rate, ui.txb, ui.sk, ui.tx);
+    const g = API.R.querySelector('.sgrid'); g.parentNode.insertBefore(bar, g);
+  }
+  async function text(c) { if (ui.tx.dataset.id === c.id) return; ui.tx.textContent = 'טוען…'; try { const r = await fetch(BASE + c.id + '.txt'); if (!r.ok) throw 0; const t = await r.text(); if (shown().id !== c.id) return; ui.tx.textContent = t.replace(/\[\[slnc \d+\]\]\n?/g, '…\n'); ui.tx.dataset.id = c.id; } catch (e) { ui.tx.textContent = 'התמליל לא נטען.'; } }
+  /* A running episode stays in the bar when the chapter changes; otherwise the bar follows the open chapter. */
+  function shown() { const c = chap(); return ep && au.src && (!au.paused || ui.msg) ? ep : c && has(c.id); }
+  function paint() {
+    if (!bar) return; const c = shown(); bar.hidden = !c; if (!c) return;
+    const mine = ep && ep.id === c.id, on = mine && au.src && !au.paused, t = mine && au.duration ? au.currentTime : store.get('t|' + API.D.key + '|' + c.id, 0), d = mine && au.duration || c.d;
+    ui.pp.textContent = on ? '❚❚ עצור' : (t > 5 ? '▶ המשך' : '▶ נגן'); ui.b.textContent = 'פודקאסט · ' + c.n + ': ' + c.t;
+    ui.s.textContent = mine && ui.msg ? ui.msg : Math.max(1, Math.round(c.d / 60)) + ' דקות' + (store.get('ok|' + API.D.key + '|' + c.id, 0) ? ' · הקשבת ✓' : '');
+    const cc = chap(); ui.here.hidden = !(on && cc && cc.id !== c.id && has(cc.id));
+    ui.sk.hidden = ui.back.hidden = ui.fwd.hidden = !(mine && au.duration);
+    ui.a.textContent = mmss(t); ui.z.textContent = mmss(d); ui.r.value = d ? t / d * 1000 : 0;
+    ui.txb.setAttribute('aria-expanded', !ui.tx.hidden); ui.txb.textContent = ui.tx.hidden ? 'תמליל' : 'סגור תמליל';
+    if (!ui.tx.hidden && ui.tx.dataset.id !== c.id && ui.tx.dataset.w !== c.id) { ui.tx.dataset.w = c.id; text(c); }
+  }
+  au.addEventListener('timeupdate', () => { paint(); if (Math.abs(au.currentTime - saved) > 15) { saved = au.currentTime; keep(); } });
+  ['play', 'pause', 'ended', 'seeked'].forEach(n => au.addEventListener(n, () => { if (n !== 'play') keep(); paint(); }));
+  addEventListener('pagehide', keep);
+  function attach(a) {
+    API = a;
+    fetch(BASE + 'index.json').then(r => r.ok ? r.json() : null).then(ix => {
+      if (!ix || !ix.length) return; IX = ix; build(); paint();
+      let last = a.cur(); new MutationObserver(() => { if (a.cur() !== last) { last = a.cur(); if (au.paused && !ui.msg) ep = null, au.removeAttribute('src'); } paint(); }).observe(a.R.querySelector('#smain'), { childList: true });
+      if (location.hash === '#podcast') bar.scrollIntoView({ block: 'center' });
+    }).catch(() => {});
+  }
+  if (window.__nb && window.__nb.init) { const o = window.__nb.init; window.__nb.init = a => { o(a); try { attach(a); } catch (e) {} }; }
+
+  /* ---------- reading the open page ---------- */
+  const synth = window.speechSynthesis; let RD = null, rb = null, voice = null;
+  const NAMES = { α: 'אלפא', β: 'בטא', γ: 'גמא', Γ: 'גמא', δ: 'דלתא', Δ: 'דלתא', ε: 'אפסילון', ϵ: 'אפסילון', η: 'אטא', θ: 'תטא', λ: 'למבדה', μ: 'מיו', ν: 'ניו', ξ: 'קסי', π: 'פאי', ρ: 'רו', σ: 'סיגמא', Σ: 'סיגמא', τ: 'טאו', φ: 'פי', ϕ: 'פי', Φ: 'פי', χ: 'כי', ψ: 'פסי', Ψ: 'פסי', ω: 'אומגה', Ω: 'אומגה',
+    '=': 'שווה', '≠': 'שונה מ', '≈': 'בערך', '≡': 'זהה ל', '≤': 'קטן או שווה ל', '≥': 'גדול או שווה ל', '<': 'קטן מ', '>': 'גדול מ', '+': 'ועוד', '−': 'מינוס', '±': 'פלוס מינוס', '×': 'כפול', '·': 'כפול', '⋅': 'כפול', '÷': 'חלקי', '∞': 'אינסוף', '∫': 'אינטגרל', '∮': 'אינטגרל סגור', '∑': 'סכום', '∏': 'מכפלה', '√': 'שורש', '∂': 'די', '∇': 'נבלה', '→': 'שואף ל', '⟶': 'נותן', '⇒': 'ולכן', '⟹': 'ולכן', '⇔': 'אם ורק אם', '∈': 'שייך ל', '∪': 'איחוד', '∩': 'חיתוך', '⊂': 'מוכל ב', '∅': 'קבוצה ריקה', '°': 'מעלות', '%': 'אחוז', '²': 'בריבוע', '³': 'בשלישית', '↑': 'עולה', '↓': 'יורד', '∣': 'בהינתן', '∀': 'לכל', '∃': 'קיים' };
+  const word = s => s.replace(/[\u2061-\u2064\u200e\u200f\u2066-\u2069]/g, '').replace(/[^\u0590-\u05ff\w\s.,:;?!'"()־-]/g, c => NAMES[c] ? ' ' + NAMES[c] + ' ' : ' ');
+  /* Unit names. Single letters count as units only right after a number or another unit. */
+  const U1 = { kPa: 'קילו פסקל', MPa: 'מגה פסקל', GPa: 'גיגה פסקל', Pa: 'פסקל', kg: 'קילוגרם', mmHg: 'מילימטר כספית', mm: 'מילימטר', cm: 'סנטימטר', km: 'קילומטר', kJ: 'קילו ג׳אול', kN: 'קילו ניוטון', MN: 'מגה ניוטון', kW: 'קילו ואט', bar: 'בר', atm: 'אטמוספרות', sec: 'שנייה', min: 'דקות', mol: 'מול', kmol: 'קילו מול', Hz: 'הרץ', kHz: 'קילו הרץ', mV: 'מיליוולט', kV: 'קילו וולט', mA: 'מיליאמפר', mL: 'מיליליטר', ml: 'מיליליטר', rad: 'רדיאן', nm: 'ננומטר' };
+  const U2 = { m: 'מטר', N: 'ניוטון', J: 'ג׳אול', K: 'קלווין', W: 'ואט', s: 'שניות', V: 'וולט', A: 'אמפר', C: 'קולון', T: 'טסלה', F: 'פאראד', H: 'הנרי', L: 'ליטר', g: 'גרם' };
+  const UN = new RegExp('^(' + Object.keys(U1).join('|') + ')$'), HU = [...Object.values(U1), ...Object.values(U2)].join('|');
+  const units = t => { t = t.replace(/(\d)[\s\u00a0\u202f](?=\d{3}(?!\d))/g, '$1').replace(/°\s*C\b/g, 'מעלות צלזיוס').replace(/\b([A-Za-z]+)\b/g, (x, u) => U1[u] || x);
+    for (let i = 0; i < 3; i++) t = t.replace(new RegExp('(\\d|' + HU + '|בריבוע|בשלישית)(\\s*(?:[/·⋅]|חלקי|כפול)?\\s*)([mNJKWsVACTFHLg])(?![A-Za-z\\w])(?=[^=]|$)', 'g'), (x, a, b, u) => /\d/.test(a) && /[/·⋅]|חלקי|כפול/.test(b) ? x : a + (/[/]|חלקי/.test(b) ? ' ל' : ' ') + U2[u]);
+    return t.replace(new RegExp('(' + HU + '|בריבוע|בשלישית)\\s*(?:/|חלקי)\\s*(' + HU + ')', 'g'), '$1 ל$2').replace(/(^|[^\u0590-\u05ff])([ובהלכמש]{1,2})-\s*(?=[א-ת])/g, '$1$2'); };
+  /* MathML in Hebrew words. Long or tabular formulas are pointed at, not read. */
+  function math(n) {
+    if (n.nodeType === 3) return n.nodeValue.trim(); if (n.nodeType !== 1) return '';
+    const k = [...n.children], g = n.localName, m = i => k[i] ? math(k[i]) : '', all = () => { let o = '', run = ''; const fl = () => { if (run) { o += ' ' + (UN.test(run) ? run : run.split('').join(' ')) + ' '; run = ''; } };
+      k.forEach(x => { const t = x.textContent.trim(); if (x.localName === 'mi' && /^[A-Za-z]$/.test(t)) run += t; else if (x.localName === 'msup' && run && UN.test(run + x.children[0].textContent.trim())) { const u = run + x.children[0].textContent.trim(), p = x.children[1].textContent.trim(); run = ''; o += ' ' + u + (p === '2' ? ' בריבוע' : p === '3' ? ' בשלישית' : ' בחזקת ' + math(x.children[1])); } else { fl(); o += ' ' + math(x); } }); fl(); return o.trim(); };
+    const one = x => x && !/\s/.test(x.trim());
+    if (g === 'annotation' || g === 'annotation-xml' || g === 'mspace') return '';
+    if (!k.length) { const t = n.textContent.trim(); if (g === 'mo') { if (/^[|∣]$/.test(t)) { const b = [...n.closest('math').querySelectorAll('mo')].filter(x => /^[|∣]$/.test(x.textContent.trim())); return b.length % 2 ? 'בהינתן' : b.indexOf(n) % 2 ? ',' : 'ערך מוחלט של'; } if (t === '-' || t === '−' || t === '–') return 'מינוס'; if (t === '/') return 'חלקי'; if (/^[()[\]{}|,;.]$/.test(t) || /^[\u2061-\u2064]$/.test(t)) return t === ',' ? ',' : ''; if (t === '′' || t === "'") return 'תג'; } return NAMES[t] || t; }
+    if (g === 'mfrac') return m(0) + ' חלקי ' + m(1) + ',';
+    if (g === 'msqrt') return 'שורש של ' + all() + ','; if (g === 'mroot') return 'שורש ' + m(1) + ' של ' + m(0) + ',';
+    if (g === 'msup' || g === 'mover') { const p = m(1).trim(); if (g === 'mover') return m(0) + (/^[˙.]$/.test(p) ? ' נקודה' : /^[→⃗]|שואף/.test(p) ? ' וקטור' : /[¯‾ˉ]/.test(p) ? ' ממוצע' : ''); return m(0) + (p === '2' ? ' בריבוע' : p === '3' ? ' בשלישית' : p === 'תג' ? ' תג' : p === 'מעלות' || p === '∘' ? ' מעלות' : ' בחזקת ' + p + (one(p) ? '' : ',')); }
+    if (g === 'msub') { const b = k[1].textContent.replace(/\s/g, ''); return m(0) + ' ' + ({ atm: 'אטמוספרי', in: 'פנים', out: 'חוץ' }[b] || (/^[A-Za-z]{2,}$/.test(b) ? b : m(1))); }
+    if (g === 'msubsup' || g === 'munderover') { const o = k[0].textContent.trim(); return /[∫∮∑∏]/.test(o) ? m(0) + ' מ ' + m(1) + ' עד ' + m(2) + ' של' : m(0) + ' ' + m(1) + ' בחזקת ' + m(2); }
+    if (g === 'munder') return m(0) + ' כאשר ' + m(1) + ',';
+    if (g === 'mtable') return 'טבלת ערכים שמופיעה על המסך'; return all();
+  }
+  function say(el) {
+    let out = ''; const w = document.createTreeWalker(el, 5, { acceptNode: n => {
+      if (n.nodeType === 3) return 1; const g = n.localName;
+      if (g === 'math') { let t = math(n).replace(/\s+/g, ' ').replace(/(\d) (\d+) מעלות/g, '$1$2 מעלות').trim(); if (n.querySelector('mtable') || t.split(' ').length > 45) t = 'הנוסחה מופיעה על המסך'; out += ' ' + t + ' '; return 2; }
+      if (n.hasAttribute('data-tex')) { out += ' הנוסחה מופיעה על המסך '; return 2; }
+      if (/^(button|input|select|textarea|svg|script|style|img|canvas|audio|video)$/.test(g) || n.classList.contains('katex-html') || n.hidden || n.getAttribute('aria-hidden') === 'true' || !n.getClientRects().length) return 2;
+      const lead = g === 'b' && n.parentNode.classList.contains('box') && n.parentNode.firstElementChild === n; if (lead) { out += n.textContent + '. '; return 2; } if (/^(p|li|div|td|th|br|h[1-6])$/.test(g)) out += /[.,:;?!]\s*$/.test(out) || !out.trim() ? ' ' : ', '; return 3; } });
+    while (w.nextNode()) if (w.currentNode.nodeType === 3) out += w.currentNode.nodeValue;
+    return word(units(out)).replace(/(\d)\s*[-–]\s*(\d)/g, '$1 עד $2').replace(/_/g, ' ').replace(/\s+([.,:;?!])/g, '$1').replace(/([,.])(\s*[,.])+/g, '$1').replace(/\s+/g, ' ').trim();
+  }
+  const SKIP = 'h1,.ssub,#nbbar,.cinfo,.cabout,.svnote,.nbf,button,nav,header,select,label,script,style,.podbar,#rdbar,#lecbar,.stop,.toc,.tocl,.gbar,.snav,.srcs,.sact,#sview,[role=tablist],[role=toolbar]';
+  const vis = e => e.checkVisibility ? e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) : e.getClientRects().length > 0;
+  function blocks() {
+    const root = [...document.querySelectorAll('dialog[open]')].pop() || document.body, out = [];
+    (function go(e) {
+      if (e.matches(SKIP) || !vis(e)) return; const g = e.localName;
+      const own = [...e.childNodes].some(n => n.nodeType === 3 && n.nodeValue.trim().length > 1) || /^(p|li|tr|h[1-6]|summary|td|th|dt|dd|math)$/.test(g) || e.classList.contains('sf') || e.classList.contains('katex-display');
+      if (own) { const t = say(e); if (/[\u0590-\u05ffA-Za-z]{2}/.test(t) && !/©/.test(e.textContent) && !/^(הצגה גרפית אינטראקטיבית|מודל תלת)/.test(t) && !(t.startsWith('נוסח הסעיף:') && (x => x.length > 2 && out.some(o => o[1].endsWith(x)))(t.split(': ').pop().replace(/^[א-ת]\.\s*/, '')))) out.push([e, t]); return; }
+      [...e.children].forEach(go);
+    })(root); return out;
+  }
+  const cut = t => { const o = []; (t.match(/[^.?!:;]+[.?!:;]*\s*/g) || [t]).forEach(s => { while (s.length > 200) { let i = s.lastIndexOf(',', 200); if (i < 60) i = s.lastIndexOf(' ', 200); if (i < 60) i = 200; o.push(s.slice(0, i + 1)); s = s.slice(i + 1); } const l = o.length - 1; if (l >= 0 && (o[l] + s).length < 120) o[l] += s; else o.push(s); }); return o.filter(x => x.trim()); };
+  const pick = () => { const v = synth ? synth.getVoices().filter(x => /^(he|iw)/i.test(x.lang)) : []; return v.find(x => /natural|enhanced|premium|online/i.test(x.name)) || v.find(x => x.localService) || v[0] || null; };
+  const voices = () => new Promise(ok => { const v = pick(); if (v || !synth) return ok(v); let n = 0; const t = setInterval(() => { const x = pick(); if (x || ++n > 12) { clearInterval(t); ok(x); } }, 150); });
+  function rbar() {
+    if (rb) return; rb = mk('div'); rb.id = 'rdbar'; rb.setAttribute('role', 'toolbar'); rb.setAttribute('aria-label', 'הקראת העמוד');
+    rb.pp = btn('❚❚ השהה', '', () => { if (!RD) return; RD.hold = !RD.hold; if (RD.hold) { RD.tok++; synth.cancel(); } else speak(); rpaint(); }, 'pp');
+    rb.prev = btn('הקודם', 'לקטע הקודם', () => move(-1)); rb.next = btn('הבא', 'לקטע הבא', () => move(1));
+    rb.sel = mk('select'); rb.sel.setAttribute('aria-label', 'מהירות'); [.8, 1, 1.2, 1.4, 1.7].forEach(r => { const o = mk('option', '', '×' + r); o.value = r; rb.sel.append(o); }); rb.sel.value = store.get('rrate', 1);
+    rb.sel.onchange = () => { store.set('rrate', +rb.sel.value); if (RD && !RD.hold) speak(); };
+    rb.msg = mk('span'); rb.msg.setAttribute('role', 'status'); rb.x = btn('סיום', 'סיום ההקראה', () => stopRead()); rb.append(rb.pp, rb.prev, rb.next, rb.sel, rb.msg, rb.x);
+  }
+  function rhost() { /* outside <body>: the course hides body children it does not know */
+    const h = [...document.querySelectorAll('dialog[open]')].pop() || document.documentElement; if (rb.parentNode !== h) h.append(rb); rb.hidden = false; }
+  function rpaint() { if (!rb) return; const on = !!RD; [rb.pp, rb.prev, rb.next, rb.sel].forEach(b => { b.hidden = !on; }); if (on) { rb.pp.textContent = RD.hold ? '▶ המשך' : '❚❚ השהה'; rb.msg.textContent = (RD.i + 1) + ' מתוך ' + RD.b.length; } if (rdBtn) { rdBtn.setAttribute('aria-pressed', on); rdBtn.textContent = on ? '🔊 עצור הקראה' : '🔊 הקרא עמוד'; } }
+  function note(t) { rbar(); rhost(); rpaint(); rb.msg.textContent = t; clearTimeout(note.t); note.t = setTimeout(() => { if (!RD) rb.hidden = true; }, 7000); }
+  const mark = e => { document.querySelectorAll('.rdnow').forEach(x => x.classList.remove('rdnow')); if (e) { e.classList.add('rdnow'); const r = e.getBoundingClientRect(); if (r.top < 90 || r.bottom > innerHeight - 90) e.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); } };
+  function stopRead(end) { const had = !!RD; if (RD) RD.tok++; RD = null; if (synth && had) synth.cancel(); mark(null); if (rb) { rb.hidden = true; } rpaint(); if (end) note('סוף העמוד.'); }
+  function move(d) { if (!RD) return; RD.i = Math.min(RD.b.length - 1, Math.max(0, RD.i + d)); RD.p = 0; if (RD.hold) { mark(RD.b[RD.i][0]); rpaint(); } else speak(); }
+  function speak() {
+    const my = ++RD.tok; synth.cancel(); RD.hold = false;
+    const next = () => {
+      if (!RD || RD.tok !== my) return;
+      const cur = RD.b[RD.i]; if (!cur) return stopRead(true);
+      if (!cur[0].isConnected || !vis(cur[0])) return stopRead();
+      const ps = cur[2] || (cur[2] = cut(cur[1])); if (RD.p >= ps.length) { RD.i++; RD.p = 0; return setTimeout(next, 120); }
+      if (RD.p === 0) { mark(cur[0]); rpaint(); }
+      const u = RD.u = new SpeechSynthesisUtterance(ps[RD.p]); u.lang = 'he-IL'; u.voice = voice; u.rate = store.get('rrate', 1);
+      const fail = () => { stopRead(); note('הדפדפן הזה לא משמיע הקראה. נסה בכרום או בספארי.'); };
+      u.onstart = () => { if (RD) RD.ok = 1; };
+      /* some embedded browsers take the text and "finish" at once without a sound */
+      u.onend = () => { if (!RD || RD.tok !== my) return; if (!RD.ok) return fail(); RD.p++; next(); };
+      u.onerror = e => { if (!RD || RD.tok !== my || e.error === 'canceled' || e.error === 'interrupted') return; stopRead(); note('הדפדפן לא הצליח להקריא כאן.'); };
+      synth.speak(u);
+      if (!RD.ok) setTimeout(() => { if (RD && RD.tok === my && !RD.ok && !RD.hold) fail(); }, 6000);
+    };
+    setTimeout(next, 60);
+  }
+  async function read() {
+    if (RD) return stopRead(); if (!synth || !window.SpeechSynthesisUtterance) return note('הדפדפן הזה לא תומך בהקראה.');
+    au.pause(); const b = blocks(); if (!b.length) return note('אין כאן טקסט להקראה.');
+    voice = await voices(); if (!voice) return note('אין במכשיר הזה קול בעברית. אפשר להוסיף אותו בהגדרות המערכת.');
+    let i = b.findIndex(x => x[0].getBoundingClientRect().bottom > 130); if (i < 0) i = 0;
+    RD = { b, i, p: 0, tok: 0, hold: false }; rbar(); clearTimeout(note.t); rhost(); rpaint(); speak();
+  }
+  let rdBtn = null;
+  (function wait(n) {
+    const lb = document.getElementById('lecbar'); if (!lb) return n < 80 && setTimeout(() => wait(n + 1), 150);
+    rdBtn = btn('🔊 הקרא עמוד', 'הקראה בקול מהמקום שבו אתה נמצא בעמוד', e => { e.stopPropagation(); read(); }); rdBtn.id = 'rdBtn'; rdBtn.setAttribute('aria-pressed', 'false'); lb.appendChild(rdBtn);
+    lb.addEventListener('click', e => { if (RD && e.target.closest('[data-m]')) stopRead(); }, true);
+  })(0);
+  addEventListener('pagehide', () => { if (synth) synth.cancel(); });
+  window.__read = { blocks, read, stop: stopRead };
+})();
