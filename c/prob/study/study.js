@@ -37,7 +37,7 @@ function brief(){const ci=A.cur(),c=A.D.chapters[ci];
     if(flt!=='warn')b+=(flt==='all'?d.fx.slice(0,3):d.fx).map((x,i,a)=>'<div class="fx">'+(x.h&&(!i||a[i-1].h!==x.h)?'<small>'+inl(x.h)+'</small>':'')+A.block(x.m?{m:x.m}:{f:x.f})+'</div>').join('');
     if(flt!=='fx'){b+=(flt==='all'?d.warn.slice(0,1):d.warn).map(x=>'<div class="ln w">'+(/^[*\s]*[^:.]{0,30}(טעות|טעויות|בלבול)[^:.]{0,30}:/.test(x)?'':'<b>שימו לב:</b>')+inl(x)+'</div>').join('')+d.exam.map(x=>'<div class="ln e"><b>למבחן:</b>'+inl(x)+'</div>').join('');}
     if(!b)return;n++;
-    h+='<section class="bs"><div class="bh"><h2>'+(si+1)+'. '+inl(s.t)+'</h2><button type="button" class="sbtn pl" data-nb="go" data-v="'+ci+'|'+si+'">לחומר המלא</button></div>'+b+'</section>';});
+    const dn=A.prog()[c.id+'/'+s.id]==='done';h+='<section class="bs'+(dn?' dn':'')+'"><div class="bh"><h2>'+(si+1)+'. '+inl(s.t)+'</h2><span style="display:flex;gap:6px;flex:none;align-items:center"><button type="button" class="sbtn '+(dn?'on':'pl')+'" data-nb="done" data-v="'+ci+'|'+si+'" aria-pressed="'+dn+'">'+(dn?'✓ עברתי':'סמן: עברתי')+'</button><button type="button" class="sbtn pl" data-nb="go" data-v="'+ci+'|'+si+'">לחומר המלא</button></span></div>'+b+'</section>';});
   if(!n)h+='<p class="none">'+(flt==='fx'?'אין בפרק הזה נוסחאות.':'אין בפרק הזה הערות כאלה.')+'</p>';
   return h+nav(ci)+'</div>';}
 function nav(ci){const n=A.D.chapters.length;return '<div class="snav"><button type="button" class="sbtn pl" data-chd="-1"'+(ci<=0?' disabled':'')+'>▶ הפרק הקודם</button><button type="button" class="sbtn pl" data-chd="1"'+(ci>=n-1?' disabled':'')+'>הפרק הבא ◀</button></div>';}
@@ -72,6 +72,7 @@ function setView(v){view=v;A.st.set('view',v);C=null;if(v==='map'){OPEN.r=1;OPEN
 function act(t){const a=t.dataset.nb,v=t.dataset.v;
   if(a==='view'){setView(v);window.scrollTo(0,0);if(v==='map')center();}
   else if(a==='flt'){flt=v;draw();}
+  else if(a==='done'){const q=v.split('|'),c=A.D.chapters[+q[0]],k=c.id+'/'+c.sections[+q[1]].id,p=A.prog();if(p[k]==='done')delete p[k];else p[k]='done';A.st.set('prog',p);draw();const ch=A.R.querySelector('#schips .schip.on'),n=c.sections.filter(s=>p[c.id+'/'+s.id]==='done').length;if(ch){const pc=ch.querySelector('.pc');if(pc)pc.textContent=n+'/'+c.sections.length;ch.classList.toggle('full',n===c.sections.length);}}
   else if(a==='scope'){scope=v;C=null;draw();}
   else if(a==='go'){const p=v.split('|');view='full';A.open(+p[0],+p[1]);sync();}
   else if(a==='tg'||a==='all'){const w=A.R.querySelector('.nbm'),x=w.scrollLeft,y=w.scrollTop;
