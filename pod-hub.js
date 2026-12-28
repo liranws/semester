@@ -36,19 +36,21 @@
   dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
   const jump = d => { if (au.duration) au.currentTime = Math.min(au.duration - .2, Math.max(0, au.currentTime + d)); };
   const step = d => { if (!cur) return; const L = eps(cur.k), e = L[L.findIndex(x => x.id === cur.e.id) + d]; if (e) play(cur.k, e); };
-  const keep = () => { if (cur && au.duration) { const end = au.currentTime > au.duration - 10; set('t|' + cur.k + '|' + cur.e.id, end ? 0 : Math.round(au.currentTime)); if (end) set('ok|' + cur.k + '|' + cur.e.id, 1); set('last', [cur.k, cur.e.id]); } };
+  let busy = false;
+  const keep = () => { if (cur && !busy && au.duration) { const end = au.currentTime > au.duration - 10; set('t|' + cur.k + '|' + cur.e.id, end ? 0 : Math.round(au.currentTime)); if (end) set('ok|' + cur.k + '|' + cur.e.id, 1); set('last', [cur.k, cur.e.id]); } };
   async function play(k, e) {
     try {
-      if (!cur || cur.k !== k || cur.e.id !== e.id || !au.src) {
-        const my = ++want; keep(); au.pause(); au.removeAttribute('src'); cur = { k, e }; msg = 'טוען…'; list(); paint();
+      const same = cur && cur.k === k && cur.e.id === e.id; if (same && busy) return;
+      if (!same || !au.src) {
+        const my = ++want; keep(); busy = true; au.pause(); au.removeAttribute('src'); au.load(); cur = { k, e }; msg = 'טוען…'; list(); paint();
         const r = await fetch(base(k) + e.id + '.mp4'); if (!r.ok) throw Error('load'); const b = await r.blob(); if (my !== want) return;
         if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(new Blob([b], { type: 'audio/mp4' })); au.src = url;
-        await new Promise((ok, no) => { au.onloadedmetadata = ok; au.onerror = () => no(Error('decode')); });
-        const t = get('t|' + k + '|' + e.id, 0); if (t > 5 && t < au.duration - 10) au.currentTime = t; last = au.currentTime;
+        await new Promise((ok, no) => { au.onloadedmetadata = ok; au.onerror = () => no(Error('decode')); }); if (my !== want) return;
+        busy = false; const t = get('t|' + k + '|' + e.id, 0); if (t > 5 && t < au.duration - 10) au.currentTime = t; last = au.currentTime;
       }
       au.playbackRate = +sp.value || 1; await au.play(); msg = ''; set('last', [k, e.id]);
       try { navigator.mediaSession.metadata = new MediaMetadata({ title: e.n + ': ' + e.t, artist: C(k).name }); [['play', () => au.play()], ['pause', () => au.pause()], ['seekbackward', () => jump(-15)], ['seekforward', () => jump(15)], ['nexttrack', () => step(1)], ['previoustrack', () => step(-1)]].forEach(x => navigator.mediaSession.setActionHandler(x[0], x[1])); } catch (x) {}
-    } catch (x) { if (x && x.name === 'AbortError') return; if (x && x.name === 'NotAllowedError') msg = 'מוכן. לחץ שוב על נגן'; else { msg = 'ההקלטה לא נטענה. נסה שוב'; au.removeAttribute('src'); } }
+    } catch (x) { if (x && x.name === 'AbortError') return; if (x && x.name === 'NotAllowedError') msg = 'מוכן. לחץ שוב על נגן'; else { msg = 'ההקלטה לא נטענה. נסה שוב'; au.removeAttribute('src'); } busy = false; }
     list(); paint();
   }
   function tabs() { tb.replaceChildren(...data.filter(c => eps(c.id).length).map(c => { const b = btn(c.name, '', () => { tab = c.id; set('tab', tab); tabs(); list(); ol.scrollTop = 0; }); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', c.id === tab); b.style.setProperty('--k', c.c); b.style.setProperty('--kt', c.t); return b; })); const s = tb.querySelector('[aria-selected=true]'); if (s) s.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
