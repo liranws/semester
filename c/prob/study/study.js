@@ -508,15 +508,15 @@ body:not(.studymode)~#rdbar{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
   function math(n) {
     if (n.nodeType === 3) return n.nodeValue.trim(); if (n.nodeType !== 1) return '';
     const k = [...n.children], g = n.localName, m = i => k[i] ? math(k[i]) : '', all = () => { let o = '', run = ''; const fl = () => { if (run) { o += ' ' + (UN.test(run) ? run : run.split('').join(' ')) + ' '; run = ''; } };
-      k.forEach(x => { const t = x.textContent.trim(); if (x.localName === 'mi' && /^[A-Za-z]$/.test(t)) run += t; else if (x.localName === 'msup' && run && UN.test(run + x.children[0].textContent.trim())) { const u = run + x.children[0].textContent.trim(), p = x.children[1].textContent.trim(); run = ''; o += ' ' + u + (p === '2' ? ' בריבוע' : p === '3' ? ' בשלישית' : ' בחזקת ' + math(x.children[1])); } else { fl(); o += ' ' + math(x); } }); fl(); return o.trim(); };
+      k.forEach(x => { const t = x.textContent.trim(); if (x.localName === 'mi' && /^[A-Za-z]$/.test(t)) run += t; else if (x.localName === 'msup' && run && UN.test(run + x.children[0].textContent.trim())) { const u = run + x.children[0].textContent.trim(), p = x.children[1].textContent.trim(); run = ''; o += ' ' + u + (p === '2' ? ' בריבוע' : p === '3' ? ' בשלישית' : ' בחזקת ' + math(x.children[1])); } else { fl(); const v = x.previousElementSibling; o += (x.localName === 'msup' && x.children[0].localName === 'mn' && v && v.localName === 'mn' ? '' : ' ') + math(x); } }); fl(); return o.trim(); };
     const one = x => x && !/\s/.test(x.trim());
     if (g === 'annotation' || g === 'annotation-xml' || g === 'mspace') return '';
     if (!k.length) { const t = n.textContent.trim(); if (g === 'mo') { if (/^[|∣]$/.test(t)) { const b = [...n.closest('math').querySelectorAll('mo')].filter(x => /^[|∣]$/.test(x.textContent.trim())); return b.length % 2 ? 'בהינתן' : b.indexOf(n) % 2 ? ',' : 'ערך מוחלט של'; } if (t === '-' || t === '−' || t === '–') return 'מינוס'; if (t === '/') return 'חלקי'; if (/^[()[\]{}|,;.]$/.test(t) || /^[\u2061-\u2064]$/.test(t)) return t === ',' ? ',' : ''; if (t === '′' || t === "'") return 'תג'; } return t === '/' ? 'חלקי' : NAMES[t] || t; }
     if (g === 'mfrac') return m(0) + ' חלקי ' + m(1) + ',';
     if (g === 'msqrt') return 'שורש של ' + all() + ','; if (g === 'mroot') return 'שורש ' + m(1) + ' של ' + m(0) + ',';
     if (g === 'msup' || g === 'mover') { const p = m(1).trim(); if (g === 'mover') return m(0) + (n.children[1].querySelector('.vec') ? ' וקטור' : /^[˙.]$/.test(p) ? ' נקודה' : /^[→⃗]|שואף/.test(p) ? ' וקטור' : /[¯‾ˉ]/.test(p) ? ' ממוצע' : ''); return m(0) + (p === '2' ? ' בריבוע' : p === '3' ? ' בשלישית' : p === 'תג' ? ' תג' : p === 'מעלות' || p === '∘' ? ' מעלות' : ' בחזקת ' + p + (one(p) ? '' : ',')); }
-    if (g === 'msub') { const b = k[1].textContent.replace(/\s/g, ''); return m(0) + ' ' + ({ atm: 'אטמוספרי', in: 'פנים', out: 'חוץ' }[b] || (/^[A-Za-z]{2,}$/.test(b) ? b : m(1))); }
-    if (g === 'msubsup' || g === 'munderover') { const o = k[0].textContent.trim(); return /[∫∮∑∏]/.test(o) ? m(0) + ' מ ' + m(1) + ' עד ' + m(2) + ' של' : m(0) + ' ' + m(1) + ' בחזקת ' + m(2); }
+    if (g === 'msub') { const b = k[1].textContent.replace(/\s/g, ''); return m(0) + ' ' + ({ atm: 'אטמוספרי', in: 'פנים', out: 'חוץ' }[b] || (/^[A-Za-z]{2,}$/.test(b) ? b : m(1))) + '\u2060'; }
+    if (g === 'msubsup' || g === 'munderover') { const o = k[0].textContent.trim(); return /[∫∮∑∏]/.test(o) ? m(0) + ' מ ' + m(1) + ' עד ' + m(2) + ' של' : m(0) + ' ' + m(1) + '\u2060' + ' בחזקת ' + m(2) + '\u2060'; }
     if (g === 'munder') return m(0) + ' כאשר ' + m(1) + ',';
     if (g === 'mtable') return 'טבלת ערכים שמופיעה על המסך'; return all();
   }
@@ -528,6 +528,8 @@ body:not(.studymode)~#rdbar{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
       if (/^(button|input|select|textarea|svg|script|style|img|canvas|audio|video)$/.test(g) || n.classList.contains('katex-html') || n.hidden || n.getAttribute('aria-hidden') === 'true' || !n.getClientRects().length) return 2;
       const lead = g === 'b' && n.parentNode.classList.contains('box') && n.parentNode.firstElementChild === n; if (lead) { out += n.textContent + '. '; return 2; } if (/^(p|li|div|td|th|br|h[1-6])$/.test(g)) out += /[.,:;?!]\s*$/.test(out) || !out.trim() ? ' ' : ', '; return 3; } });
     while (w.nextNode()) if (w.currentNode.nodeType === 3) out += w.currentNode.nodeValue;
+    out = out.replace(/([⁻])([⁰¹²³⁴-⁹]+)|(?<=\d)()([⁰¹⁴-⁹][⁰¹²³⁴-⁹]*|[²³][⁰¹²³⁴-⁹]+)/g, (x, g, a, h, b) => ' בחזקת ' + (g ? 'מינוס ' : '') + [...(a || b)].map(c => '⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(c)).join(''));
+    out = out.replace(/\^\s*[({]?\s*([-−–]?)\s*([0-9]+(?:\.[0-9]+)?|[A-Za-z](?![A-Za-z]))\s*[)}]?/g, (x, g, p) => !g && p === '2' ? ' בריבוע' : !g && p === '3' ? ' בשלישית' : ' בחזקת ' + (g ? 'מינוס ' : '') + p);
     return word(units(out)).replace(/(\d)\s*[-–]\s*(\d)/g, '$1 עד $2').replace(/_/g, ' ').replace(/\s+([.,:;?!])/g, '$1').replace(/([,.])(\s*[,.])+/g, '$1').replace(/\s+/g, ' ').trim();
   }
   const SKIP = 'h1,.ssub,#nbbar,.cinfo,.cabout,.svnote,.nbf,button,nav,header,select,label,script,style,.podbar,#rdbar,#lecbar,.stop,.toc,.tocl,.gbar,.snav,.srcs,.sact,#sview,[role=tablist],[role=toolbar]';
@@ -562,11 +564,19 @@ body:not(.studymode)~#rdbar{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
   const ra = new Audio(); ra.preload = 'auto'; let rurl = '', rid = '', rtimer = 0, TTS = null, off = false; const RJ = {};
   try { if (window.claude && window.claude.use) window.claude.use('tts').then(async t => { const l = t && t.languages && await t.languages().catch(() => null); if (!l || !l.some(x => /^(he|iw)/i.test(x))) return; TTS = t; { t.onLine(e => { if (RD && RD.via === 'tts' && e.id && e.id.split('|')[0] === String(RD.tok)) { RD.i = +e.id.split('|')[1]; mark(RD.b[RD.i][0]); rpaint(); } }); } }).catch(() => {}); } catch (e) {}
   const macChrome = /Macintosh/.test(navigator.userAgent) && /Chrome\//.test(navigator.userAgent) && !navigator.maxTouchPoints;
+  /* "מרוכז" has one recording per chapter (cNN), "מלא" one per section (cNN-sN) without these blocks: worked examples, extra practice, drawings, links. */
+  const NOREC = '.box.ex,.box.exx,details.more,details.viz,.viz3d,.st3d,.lk24';
+  async function recFile(id) { if (RJ[id] === undefined) { try { const r = await fetch('study/read/' + id + '.json'); RJ[id] = r.ok ? await r.json() : null; } catch (e) { return null; } } return RJ[id]; }
   async function recorded(b) {
     const c = API && document.body.classList.contains('studymode') && chap(); if (!c) return null;
-    try { if (!RJ[c.id]) { const r = await fetch('study/read/' + c.id + '.json'); if (!r.ok) return null; RJ[c.id] = await r.json(); } } catch (e) { return null; }
-    const j = RJ[c.id], at = new Map(j.s.map((x, i) => [x[1], [x[0], i + 1 < j.s.length ? j.s[i + 1][0] : j.d]]));
-    const m = b.filter(x => at.has(x[1])).map(x => [x[0], x[1], null, at.get(x[1])]); return m.length >= b.length * .6 ? { b: m, id: c.id } : null;
+    const sec = document.querySelector('#smain .sec:not(.off)'), full = document.querySelector('[data-nb=view][data-v=full]'), ids = [c.id];
+    if (sec && sec.dataset.k && full && /true/.test(full.getAttribute('aria-pressed') + full.getAttribute('aria-selected'))) ids.push(sec.dataset.k.replace('/', '-'));
+    for (const id of ids) {
+      const j = await recFile(id); if (!j) continue; const w = id === c.id ? b : b.filter(x => !x[0].closest(NOREC));
+      const at = new Map(j.s.map((x, i) => [x[1], [x[0], i + 1 < j.s.length ? j.s[i + 1][0] : j.d]]));
+      const m = w.filter(x => at.has(x[1])).map(x => [x[0], x[1], null, at.get(x[1])]); if (m.length && m.length >= w.length * .6) return { b: m, id };
+    }
+    return null;
   }
   async function loadRec(id) {
     if (rid === id && ra.src) return; const r = await fetch('study/read/' + id + '.mp4'); if (!r.ok) throw Error('load'); const bl = await r.blob();
