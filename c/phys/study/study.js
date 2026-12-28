@@ -507,6 +507,7 @@ body:not(.studymode)~#rdbar{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
   let API = null, IX = null, bar = null, ep = null, url = '', want = 0, saved = 0, ui = {};
   const au = new Audio(); au.preload = 'auto';
   const chap = () => API ? API.D.chapters[API.cur()] : null;
+  const after = e => IX[IX.findIndex(x => x.id === e.id) + 1];
   const has = id => IX && IX.find(x => x.id === id);
   async function load(e) {
     const my = ++want; ep = e; saved = 0; ui.msg = 'טוען…'; paint();
@@ -534,6 +535,7 @@ body:not(.studymode)~#rdbar{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
     ui.pp = btn('', '', () => { const c = shown(); if (!c) return; if (ep && ep.id === c.id && au.src && !au.paused) au.pause(); else play(c); }, 'pp');
     ui.ti = mk('div', 'ti'); ui.b = mk('b'); ui.s = mk('small'); ui.ti.append(ui.b, ui.s);
     ui.here = btn('לפרק שפתוח עכשיו', '', () => { const c = has(chap().id); if (c) play(c); });
+    ui.nx = btn('לפרק הבא', 'פודקאסט של הפרק הבא', () => { const n = ep && after(ep); if (n) play(n); });
     ui.back = btn('15 −', '15 שניות אחורה', () => jump(-15)); ui.fwd = btn('+ 15', '15 שניות קדימה', () => jump(15));
     ui.rate = mk('select'); ui.rate.setAttribute('aria-label', 'מהירות'); [.8, 1, 1.15, 1.25, 1.5, 1.75, 2].forEach(r => { const o = mk('option', '', '×' + r); o.value = r; ui.rate.append(o); });
     ui.rate.value = store.get('rate', 1); ui.rate.onchange = () => { store.set('rate', +ui.rate.value); au.playbackRate = +ui.rate.value; };
@@ -541,16 +543,16 @@ body:not(.studymode)~#rdbar{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
     ui.sk = mk('div', 'sk'); ui.a = mk('span', '', '0:00'); ui.z = mk('span'); ui.r = mk('input'); ui.r.type = 'range'; ui.r.min = 0; ui.r.max = 1000; ui.r.value = 0; ui.r.setAttribute('aria-label', 'מיקום בהקלטה');
     ui.r.oninput = () => { if (au.duration) au.currentTime = ui.r.value / 1000 * au.duration; }; ui.sk.append(ui.a, ui.r, ui.z);
     ui.tx = mk('p', 'tx'); ui.tx.hidden = true;
-    bar.append(ui.pp, ui.ti, ui.here, ui.back, ui.fwd, ui.rate, ui.txb, ui.sk, ui.tx);
+    bar.append(ui.pp, ui.ti, ui.nx, ui.here, ui.back, ui.fwd, ui.rate, ui.txb, ui.sk, ui.tx);
     const g = API.R.querySelector('.sgrid'); g.parentNode.insertBefore(bar, g);
   }
   async function text(c) { if (ui.tx.dataset.id === c.id) return; ui.tx.textContent = 'טוען…'; try { const r = await fetch(BASE + c.id + '.txt'); if (!r.ok) throw 0; const t = await r.text(); if (shown().id !== c.id) return; ui.tx.textContent = t.replace(/\[\[slnc \d+\]\]\n?/g, '…\n'); ui.tx.dataset.id = c.id; } catch (e) { ui.tx.textContent = 'התמליל לא נטען.'; } }
   /* A running episode stays in the bar when the chapter changes; otherwise the bar follows the open chapter. */
-  function shown() { const c = chap(); return ep && au.src && (!au.paused || ui.msg) ? ep : c && has(c.id); }
+  function shown() { const c = chap(); return ep && au.src && (!au.paused || ui.msg || au.ended) ? ep : c && has(c.id); }
   function paint() {
     if (!bar) return; const c = shown(); bar.hidden = !c; if (!c) return;
-    const mine = ep && ep.id === c.id, on = mine && au.src && !au.paused, t = mine && au.duration ? au.currentTime : store.get('t|' + API.D.key + '|' + c.id, 0), d = mine && au.duration || c.d;
-    ui.pp.textContent = on ? '❚❚ עצור' : (t > 5 ? '▶ המשך' : '▶ נגן'); ui.b.textContent = 'פודקאסט · ' + c.n + ': ' + c.t;
+    const mine = ep && ep.id === c.id, on = mine && au.src && !au.paused, fin = mine && au.ended, t = fin ? 0 : mine && au.duration ? au.currentTime : store.get('t|' + API.D.key + '|' + c.id, 0), d = mine && au.duration || c.d;
+    ui.pp.textContent = on ? '❚❚ עצור' : (fin ? '▶ נגן שוב' : t > 5 ? '▶ המשך' : '▶ נגן'); ui.nx.hidden = !(fin && after(c)); ui.b.textContent = 'פודקאסט · ' + c.n + ': ' + c.t;
     ui.s.textContent = mine && ui.msg ? ui.msg : Math.max(1, Math.round(c.d / 60)) + ' דקות' + (store.get('ok|' + API.D.key + '|' + c.id, 0) ? ' · הקשבת ✓' : '');
     const cc = chap(); ui.here.hidden = !(on && cc && cc.id !== c.id && has(cc.id));
     ui.sk.hidden = ui.back.hidden = ui.fwd.hidden = !(mine && au.duration);
@@ -561,6 +563,8 @@ body:not(.studymode)~#rdbar{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
   au.addEventListener('timeupdate', () => { paint(); if (Math.abs(au.currentTime - saved) > 15) { saved = au.currentTime; keep(); } });
   ['play', 'pause', 'ended', 'seeked'].forEach(n => au.addEventListener(n, () => { if (n !== 'play') keep(); paint(); }));
   addEventListener('pagehide', keep);
+  /* The bar lives in the study view: leaving it pauses the episode, so sound never plays without a stop button. */
+  new MutationObserver(() => { if (!au.paused && !document.body.classList.contains('studymode')) au.pause(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   function attach(a) {
     API = a;
     fetch(BASE + 'index.json').then(r => r.ok ? r.json() : null).then(ix => {
@@ -629,12 +633,12 @@ body:not(.studymode)~#rdbar{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
     rb.prev = btn('הקודם', 'לקטע הקודם', () => move(-1)); rb.next = btn('הבא', 'לקטע הבא', () => move(1));
     rb.sel = mk('select'); rb.sel.setAttribute('aria-label', 'מהירות'); [.8, 1, 1.2, 1.4, 1.7].forEach(r => { const o = mk('option', '', '×' + r); o.value = r; rb.sel.append(o); }); rb.sel.value = store.get('rrate', 1);
     rb.sel.onchange = () => { store.set('rrate', +rb.sel.value); if (!RD) return; if (RD.via === 'rec') { ra.playbackRate = +rb.sel.value; return; } if (RD.via === 'tts' && TTS.setRate) { TTS.setRate(Math.min(1.5, Math.max(.7, +rb.sel.value))).catch(() => {}); return; } if (!RD.hold) speak(); };
-    rb.msg = mk('span'); rb.msg.setAttribute('role', 'status'); rb.x = btn('סיום', 'סיום ההקראה', () => stopRead()); rb.append(rb.pp, rb.prev, rb.next, rb.sel, rb.msg, rb.x);
+    rb.msg = mk('span'); rb.msg.setAttribute('role', 'status'); rb.x = btn('סיום', 'סיום ההקראה', () => stopRead()); rb.go = btn('הקרא את המרוכז', 'מעבר לתצוגת מרוכז והתחלת הקראה', () => { document.querySelector('[data-nb=view][data-v=brief]').click(); setTimeout(read, 150); }); rb.append(rb.pp, rb.prev, rb.next, rb.sel, rb.msg, rb.go, rb.x);
   }
   function rhost() { /* outside <body>: the course hides body children it does not know */
     const h = [...document.querySelectorAll('dialog[open]')].pop() || document.documentElement; if (rb.parentNode !== h) h.append(rb); rb.hidden = false; }
-  function rpaint() { if (!rb) return; const on = !!RD; [rb.pp, rb.prev, rb.next, rb.sel].forEach(b => { b.hidden = !on; }); if (on) { rb.pp.textContent = RD.hold ? '▶ המשך' : '❚❚ השהה'; rb.msg.textContent = (RD.i + 1) + ' מתוך ' + RD.b.length; } if (rdBtn) { rdBtn.setAttribute('aria-pressed', on); rdBtn.textContent = on ? '🔊 עצור הקראה' : '🔊 הקרא עמוד'; } }
-  function note(t) { rbar(); rhost(); rpaint(); rb.msg.textContent = t; clearTimeout(note.t); note.t = setTimeout(() => { if (!RD) rb.hidden = true; }, 7000); }
+  function rpaint() { if (!rb) return; rb.go.hidden = true; const on = !!RD; [rb.pp, rb.prev, rb.next, rb.sel].forEach(b => { b.hidden = !on; }); if (on) { rb.pp.textContent = RD.hold ? '▶ המשך' : '❚❚ השהה'; rb.msg.textContent = (RD.i + 1) + ' מתוך ' + RD.b.length; } if (rdBtn) { rdBtn.setAttribute('aria-pressed', on); rdBtn.textContent = on ? '🔊 עצור הקראה' : '🔊 הקרא עמוד'; } }
+  function note(t) { rbar(); rhost(); rpaint(); rb.msg.textContent = t; rb.go.hidden = t !== NOREAD || !document.querySelector('[data-nb=view][data-v=brief]'); clearTimeout(note.t); note.t = setTimeout(() => { if (!RD) rb.hidden = true; }, 9000); }
   const mark = e => { document.querySelectorAll('.rdnow').forEach(x => x.classList.remove('rdnow')); if (e) { e.classList.add('rdnow'); const r = e.getBoundingClientRect(); if (r.top < 90 || r.bottom > innerHeight - 90) e.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); } };
   /* Three voices, best first: a recording of the page (study/read/cNN.mp4 + cNN.json with the start of every text),
      Claude's own voice (only inside Claude), the browser's voice. Chrome on a Mac cuts every Hebrew sentence of the last one after half a second, so it is not used there. */
@@ -676,7 +680,7 @@ body:not(.studymode)~#rdbar{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
       if (e && (e.code === 'not_granted' || e.code === 'unavailable')) { TTS = null; off = true; } note(e && e.code === 'rate_limited' ? 'הגעת למכסת ההקראה לשעה הזאת. נסה שוב מאוחר יותר.' : NOREAD);
     }
   }
-  const NOREAD = 'אין כאן הקראה לעמוד הזה. יש הקלטה בתצוגת "מרוכז" ובפודקאסט של הפרק.';
+  const NOREAD = 'אין הקראה לתצוגה הזאת. יש הקראה לתצוגת "מרוכז".';
   function stopRead(end) { const had = !!RD; if (had) hush(); if (RD) RD.tok++; RD = null; mark(null); if (rb) { rb.hidden = true; } rpaint(); if (end) note('סוף העמוד.'); }
   function move(d) { if (!RD) return; RD.i = Math.min(RD.b.length - 1, Math.max(0, RD.i + d)); RD.p = 0; RD.off = 0; if (RD.hold && RD.via !== 'tts') { mark(RD.b[RD.i][0]); rpaint(); } else speak(); }
   function speak() {
