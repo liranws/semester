@@ -29,7 +29,7 @@ function distil(s){const o={pts:[],fx:[],warn:[],exam:[],terms:[],heads:[]};let 
 const memo={};function dz(ci,si){const k=ci+'|'+si;return memo[k]||(memo[k]=distil(A.D.chapters[ci].sections[si]));}
 /* ---- brief ---- */
 function brief(){const ci=A.cur(),c=A.D.chapters[ci];
-  let h='<div class="nbv"><div class="nbh"><div class="ct">'+esc(c.n)+': '+inl(c.t)+'</div></div>'+(c.intro?'<p class="cintro">'+inl(c.intro)+'</p>':'');
+  let h='<div class="nbv"><div class="nbh"><div class="ct">'+esc(c.n)+': '+inl(c.t)+'</div>'+A.chBtn(ci)+'</div>'+(c.intro?'<p class="cintro">'+inl(c.intro)+'</p>':'');
   h+='<div class="nbf" role="group" aria-label="מה להציג">'+[['all','הכול'],['fx','רק נוסחאות'],['warn','רק טעויות ומבחן']].map(x=>'<button type="button" class="sbtn'+(flt===x[0]?' on':' pl')+'" aria-pressed="'+(flt===x[0])+'" data-nb="flt" data-v="'+x[0]+'">'+x[1]+'</button>').join('')+'<button type="button" class="sbtn pl" data-game="quiz">🎯 חידון על הפרק</button></div>';
   let n=0;
   c.sections.forEach((s,si)=>{const d=dz(ci,si),q=lede(s);let b='';
@@ -37,9 +37,9 @@ function brief(){const ci=A.cur(),c=A.D.chapters[ci];
     if(flt!=='warn')b+=(flt==='all'?d.fx.slice(0,3):d.fx).map((x,i,a)=>'<div class="fx">'+(x.h&&(!i||a[i-1].h!==x.h)?'<small>'+inl(x.h)+'</small>':'')+A.block(x.m?{m:x.m}:{f:x.f})+'</div>').join('');
     if(flt!=='fx'){b+=(flt==='all'?d.warn.slice(0,1):d.warn).map(x=>'<div class="ln w">'+(/^[*\s]*[^:.]{0,30}(טעות|טעויות|בלבול)[^:.]{0,30}:/.test(x)?'':'<b>שימו לב:</b>')+inl(x)+'</div>').join('')+d.exam.map(x=>'<div class="ln e"><b>למבחן:</b>'+inl(x)+'</div>').join('');}
     if(!b)return;n++;
-    const dn=A.prog()[c.id+'/'+s.id]==='done';h+='<section class="bs'+(dn?' dn':'')+'"><div class="bh"><h2>'+(si+1)+'. '+inl(s.t)+'</h2><span style="display:flex;gap:6px;flex:none;align-items:center"><button type="button" class="sbtn '+(dn?'on':'pl')+'" data-nb="done" data-v="'+ci+'|'+si+'" aria-pressed="'+dn+'">'+(dn?'✓ עברתי':'סמן: עברתי')+'</button><button type="button" class="sbtn pl" data-nb="go" data-v="'+ci+'|'+si+'">לחומר המלא</button></span></div>'+b+'</section>';});
+    h+='<section class="bs"><div class="bh"><h2>'+(si+1)+'. '+inl(s.t)+'</h2><button type="button" class="sbtn pl" data-nb="go" data-v="'+ci+'|'+si+'">לחומר המלא</button></div>'+b+'</section>';});
   if(!n)h+='<p class="none">'+(flt==='fx'?'אין בפרק הזה נוסחאות.':'אין בפרק הזה הערות כאלה.')+'</p>';
-  return h+nav(ci)+'</div>';}
+  return h+'<div style="text-align:center;margin:14px 0">'+A.chBtn(ci)+'</div>'+nav(ci)+'</div>';}
 function nav(ci){const n=A.D.chapters.length;return '<div class="snav"><button type="button" class="sbtn pl" data-chd="-1"'+(ci<=0?' disabled':'')+'>▶ הפרק הקודם</button><button type="button" class="sbtn pl" data-chd="1"'+(ci>=n-1?' disabled':'')+'>הפרק הבא ◀</button></div>';}
 /* ---- map ---- */
 function node(d,key,label,kids,go,cls){const op=!!OPEN[key];
@@ -72,7 +72,6 @@ function setView(v){view=v;A.st.set('view',v);C=null;if(v==='map'){OPEN.r=1;OPEN
 function act(t){const a=t.dataset.nb,v=t.dataset.v;
   if(a==='view'){setView(v);window.scrollTo(0,0);if(v==='map')center();}
   else if(a==='flt'){flt=v;draw();}
-  else if(a==='done'){const q=v.split('|'),c=A.D.chapters[+q[0]],k=c.id+'/'+c.sections[+q[1]].id,p=A.prog();if(p[k]==='done')delete p[k];else p[k]='done';A.st.set('prog',p);draw();const ch=A.R.querySelector('#schips .schip.on'),n=c.sections.filter(s=>p[c.id+'/'+s.id]==='done').length;if(ch){const pc=ch.querySelector('.pc');if(pc)pc.textContent=n+'/'+c.sections.length;ch.classList.toggle('full',n===c.sections.length);}}
   else if(a==='scope'){scope=v;C=null;draw();}
   else if(a==='go'){const p=v.split('|');view='full';A.open(+p[0],+p[1]);sync();}
   else if(a==='tg'||a==='all'){const w=A.R.querySelector('.nbm'),x=w.scrollLeft,y=w.scrollTop;
@@ -172,6 +171,12 @@ function range(r){return Array.isArray(r.p)?[+r.p[0],+r.p[r.p.length-1]]:[+r.p,+
 let R=null, cur=0, V=null; // V = {sec, i, page}
 function prog(){return st.get('prog',{});}
 function secKey(c,s){return c.id+'/'+s.id;}
+/* one mark for the whole chapter; what was marked before comes back when it is taken off */
+function chBtn(ci){const a=chapStat(D.chapters[ci]),on=a[1]>0&&a[0]===a[1];return '<button type="button" class="sbtn '+(on?'on':'pl')+'" data-chdone="'+ci+'" aria-pressed="'+on+'">'+(on?'✓ עברתי על הפרק':'סמן: עברתי על הפרק')+'</button>';}
+function chDone(ci){const c=D.chapters[ci],p=prog(),a=chapStat(c),all=st.get('chBack',{}),old=all[c.id]||{};
+  if(a[0]===a[1]){c.sections.forEach(s=>{const k=secKey(c,s);if(old[k])p[k]=old[k];else delete p[k];});delete all[c.id];}
+  else{const b={};c.sections.forEach(s=>{const k=secKey(c,s);if(p[k])b[k]=p[k];p[k]='done';});all[c.id]=b;}
+  st.set('chBack',all);st.set('prog',p);render(true);}
 function chapStat(c){const p=prog();let d=0;c.sections.forEach(s=>{if(p[secKey(c,s)]==='done')d++;});return [d,c.sections.length];}
 
 function chips(){
@@ -186,7 +191,7 @@ function render(keepScroll){
   if(D.info&&D.info.sections){const I=D.info;h+='<details class="cinfo"'+(st.get('infoOpen',cur===0)?' open':'')+'><summary>📋 הרכב ציון ותנאי הקורס</summary>'+I.sections.map(sc=>{const rows=sc[1].filter(r=>Array.isArray(r)),lines=sc[1].filter(r=>!Array.isArray(r));
     return '<h3>'+esc(sc[0])+'</h3>'+(rows.length?'<div class="tbw"><table class="tb">'+rows.map((r,i)=>'<tr>'+r.map(c=>(i?'<td>':'<th>')+esc(c)+(i?'</td>':'</th>')).join('')+'</tr>').join('')+'</table></div>':'')+(lines.length?'<ul>'+lines.map(l=>'<li>'+esc(l)+'</li>').join('')+'</ul>':'');}).join('')
     +'<div class="box '+(/^אין/.test(I.joint||'')?'tip':'warn')+'"><b>הגשות משותפות</b>'+esc(I.joint||'')+'</div><p class="svnote">נבדק: '+esc(I.checked||'')+'</p></details>';}
-  h+='<div class="ct">'+esc(c.n)+': '+inl(c.t)+'</div>'+(c.intro?'<p class="cintro">'+inl(c.intro)+'</p>':'');
+  h+='<div style="display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between"><div class="ct">'+esc(c.n)+': '+inl(c.t)+'</div>'+chBtn(cur)+'</div>'+(c.intro?'<p class="cintro">'+inl(c.intro)+'</p>':'');
   h+='<div class="pbar"><i style="width:'+(a[1]?Math.round(100*a[0]/a[1]):0)+'%"></i></div>';
   h+='<div class="gbar"><button class="sbtn" data-game="quiz">🎯 חידון על הפרק</button>'+(defPairs(cur).length>=4?'<button class="sbtn" data-game="match">🧩 משחק התאמות</button>':'')+'<button class="sbtn pl" data-game="quizall">🎲 חידון מכל הקורס</button><button class="sbtn pl" data-proj="1">📽 מקרן / שכפול מסך<span class="pdot" id="spdot"></span></button></div>';
   h+='<div class="toc">'+c.sections.map((s,i)=>{const v=p[secKey(c,s)];return '<button data-go="'+i+'" class="'+(v||'')+'">'+(i+1)+'. '+inl(s.t)+'</button>';}).join('')+'</div>';
@@ -362,7 +367,7 @@ function mount(){
   if(bar){const b=document.createElement('button');b.dataset.m='study';b.textContent='📖 למידת חומר';const lb=bar.querySelector('[data-m="lec"]');if(lb&&lb.nextSibling)bar.insertBefore(b,lb.nextSibling);else bar.appendChild(b);
     bar.addEventListener('click',e=>{const t=e.target.closest('[data-m]');if(!t)return;setStudy(t.dataset.m==='study');},true);}
   cur=Math.min(D.chapters.length-1,Math.max(0,st.get('cur',0)));
-  window.__nb.init({D,R,esc,inl,block,st,rate,prog,loadKatex,cur:()=>cur,inNb:()=>!!(G&&G.type==='nb'),redraw:()=>{G=null;render();},open:(ci,si)=>{G=null;{cur=ci;st.set('cur',cur);render();const el=R.querySelector('#sec-'+si);if(el)el.scrollIntoView({block:'start'});};}});
+  window.__nb.init({chBtn,D,R,esc,inl,block,st,rate,prog,loadKatex,cur:()=>cur,inNb:()=>!!(G&&G.type==='nb'),redraw:()=>{G=null;render();},open:(ci,si)=>{G=null;{cur=ci;st.set('cur',cur);render();const el=R.querySelector('#sec-'+si);if(el)el.scrollIntoView({block:'start'});};}});
   R.addEventListener('toggle',e=>{if(e.target.classList&&e.target.classList.contains('cinfo'))st.set('infoOpen',e.target.open);},true);
   R.addEventListener('click',e=>{const t=e.target.closest('button,[data-inl] img,.svimg img');if(!t)return;const d=t.dataset||{};
     if(t.tagName==='IMG'){zoom(t.src);return;}
@@ -375,6 +380,7 @@ function mount(){
     else if(d.tab!=null){const c=D.chapters[cur],s=c.sections[V.si];V.i=+d.tab;V.page=range(s.src[V.i])[0];st.set('pref',(D.sources[s.src[V.i].s]||{}).kind||'');render(true);drawV();}
     else if(d.pg){V.page+=(+d.pg);drawV();}
     else if(d.vx){closeSrc();}
+    else if(d.chdone!=null)chDone(+d.chdone);
     else if(d.done!=null||d.flag!=null){const i=+(d.done!=null?d.done:d.flag),c=D.chapters[cur],k=secKey(c,c.sections[i]),p=prog(),want=d.done!=null?'done':'flag';if(p[k]===want)delete p[k];else p[k]=want;st.set('prog',p);render(true);}
     else if(d.ai!=null){explain(+d.ai);}
   });
