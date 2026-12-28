@@ -507,10 +507,10 @@ body:not(.studymode)~#rdbar{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
       k.forEach(x => { const t = x.textContent.trim(); if (x.localName === 'mi' && /^[A-Za-z]$/.test(t)) run += t; else if (x.localName === 'msup' && run && UN.test(run + x.children[0].textContent.trim())) { const u = run + x.children[0].textContent.trim(), p = x.children[1].textContent.trim(); run = ''; o += ' ' + u + (p === '2' ? ' בריבוע' : p === '3' ? ' בשלישית' : ' בחזקת ' + math(x.children[1])); } else { fl(); o += ' ' + math(x); } }); fl(); return o.trim(); };
     const one = x => x && !/\s/.test(x.trim());
     if (g === 'annotation' || g === 'annotation-xml' || g === 'mspace') return '';
-    if (!k.length) { const t = n.textContent.trim(); if (g === 'mo') { if (/^[|∣]$/.test(t)) { const b = [...n.closest('math').querySelectorAll('mo')].filter(x => /^[|∣]$/.test(x.textContent.trim())); return b.length % 2 ? 'בהינתן' : b.indexOf(n) % 2 ? ',' : 'ערך מוחלט של'; } if (t === '-' || t === '−' || t === '–') return 'מינוס'; if (t === '/') return 'חלקי'; if (/^[()[\]{}|,;.]$/.test(t) || /^[\u2061-\u2064]$/.test(t)) return t === ',' ? ',' : ''; if (t === '′' || t === "'") return 'תג'; } return NAMES[t] || t; }
+    if (!k.length) { const t = n.textContent.trim(); if (g === 'mo') { if (/^[|∣]$/.test(t)) { const b = [...n.closest('math').querySelectorAll('mo')].filter(x => /^[|∣]$/.test(x.textContent.trim())); return b.length % 2 ? 'בהינתן' : b.indexOf(n) % 2 ? ',' : 'ערך מוחלט של'; } if (t === '-' || t === '−' || t === '–') return 'מינוס'; if (t === '/') return 'חלקי'; if (/^[()[\]{}|,;.]$/.test(t) || /^[\u2061-\u2064]$/.test(t)) return t === ',' ? ',' : ''; if (t === '′' || t === "'") return 'תג'; } return t === '/' ? 'חלקי' : NAMES[t] || t; }
     if (g === 'mfrac') return m(0) + ' חלקי ' + m(1) + ',';
     if (g === 'msqrt') return 'שורש של ' + all() + ','; if (g === 'mroot') return 'שורש ' + m(1) + ' של ' + m(0) + ',';
-    if (g === 'msup' || g === 'mover') { const p = m(1).trim(); if (g === 'mover') return m(0) + (/^[˙.]$/.test(p) ? ' נקודה' : /^[→⃗]|שואף/.test(p) ? ' וקטור' : /[¯‾ˉ]/.test(p) ? ' ממוצע' : ''); return m(0) + (p === '2' ? ' בריבוע' : p === '3' ? ' בשלישית' : p === 'תג' ? ' תג' : p === 'מעלות' || p === '∘' ? ' מעלות' : ' בחזקת ' + p + (one(p) ? '' : ',')); }
+    if (g === 'msup' || g === 'mover') { const p = m(1).trim(); if (g === 'mover') return m(0) + (n.children[1].querySelector('.vec') ? ' וקטור' : /^[˙.]$/.test(p) ? ' נקודה' : /^[→⃗]|שואף/.test(p) ? ' וקטור' : /[¯‾ˉ]/.test(p) ? ' ממוצע' : ''); return m(0) + (p === '2' ? ' בריבוע' : p === '3' ? ' בשלישית' : p === 'תג' ? ' תג' : p === 'מעלות' || p === '∘' ? ' מעלות' : ' בחזקת ' + p + (one(p) ? '' : ',')); }
     if (g === 'msub') { const b = k[1].textContent.replace(/\s/g, ''); return m(0) + ' ' + ({ atm: 'אטמוספרי', in: 'פנים', out: 'חוץ' }[b] || (/^[A-Za-z]{2,}$/.test(b) ? b : m(1))); }
     if (g === 'msubsup' || g === 'munderover') { const o = k[0].textContent.trim(); return /[∫∮∑∏]/.test(o) ? m(0) + ' מ ' + m(1) + ' עד ' + m(2) + ' של' : m(0) + ' ' + m(1) + ' בחזקת ' + m(2); }
     if (g === 'munder') return m(0) + ' כאשר ' + m(1) + ',';
@@ -542,10 +542,10 @@ body:not(.studymode)~#rdbar{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
   const voices = () => new Promise(ok => { const v = pick(); if (v || !synth) return ok(v); let n = 0; const t = setInterval(() => { const x = pick(); if (x || ++n > 12) { clearInterval(t); ok(x); } }, 150); });
   function rbar() {
     if (rb) return; rb = mk('div'); rb.id = 'rdbar'; rb.setAttribute('role', 'toolbar'); rb.setAttribute('aria-label', 'הקראת העמוד');
-    rb.pp = btn('❚❚ השהה', '', () => { if (!RD) return; RD.hold = !RD.hold; if (RD.hold) { RD.tok++; synth.cancel(); } else speak(); rpaint(); }, 'pp');
+    rb.pp = btn('❚❚ השהה', '', () => { if (!RD) return; RD.hold = !RD.hold; if (RD.via === 'tts') { (RD.hold ? TTS.pause() : TTS.resume()).catch(() => {}); return rpaint(); } if (RD.hold) { if (RD.via === 'rec') { RD.off = Math.max(0, ra.currentTime - RD.b[RD.i][3][0]); clearInterval(rtimer); ra.pause(); } RD.tok++; if (synth) synth.cancel(); } else speak(); rpaint(); }, 'pp');
     rb.prev = btn('הקודם', 'לקטע הקודם', () => move(-1)); rb.next = btn('הבא', 'לקטע הבא', () => move(1));
     rb.sel = mk('select'); rb.sel.setAttribute('aria-label', 'מהירות'); [.8, 1, 1.2, 1.4, 1.7].forEach(r => { const o = mk('option', '', '×' + r); o.value = r; rb.sel.append(o); }); rb.sel.value = store.get('rrate', 1);
-    rb.sel.onchange = () => { store.set('rrate', +rb.sel.value); if (RD && !RD.hold) speak(); };
+    rb.sel.onchange = () => { store.set('rrate', +rb.sel.value); if (!RD) return; if (RD.via === 'rec') { ra.playbackRate = +rb.sel.value; return; } if (RD.via === 'tts' && TTS.setRate) { TTS.setRate(Math.min(1.5, Math.max(.7, +rb.sel.value))).catch(() => {}); return; } if (!RD.hold) speak(); };
     rb.msg = mk('span'); rb.msg.setAttribute('role', 'status'); rb.x = btn('סיום', 'סיום ההקראה', () => stopRead()); rb.append(rb.pp, rb.prev, rb.next, rb.sel, rb.msg, rb.x);
   }
   function rhost() { /* outside <body>: the course hides body children it does not know */
@@ -553,9 +553,51 @@ body:not(.studymode)~#rdbar{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
   function rpaint() { if (!rb) return; const on = !!RD; [rb.pp, rb.prev, rb.next, rb.sel].forEach(b => { b.hidden = !on; }); if (on) { rb.pp.textContent = RD.hold ? '▶ המשך' : '❚❚ השהה'; rb.msg.textContent = (RD.i + 1) + ' מתוך ' + RD.b.length; } if (rdBtn) { rdBtn.setAttribute('aria-pressed', on); rdBtn.textContent = on ? '🔊 עצור הקראה' : '🔊 הקרא עמוד'; } }
   function note(t) { rbar(); rhost(); rpaint(); rb.msg.textContent = t; clearTimeout(note.t); note.t = setTimeout(() => { if (!RD) rb.hidden = true; }, 7000); }
   const mark = e => { document.querySelectorAll('.rdnow').forEach(x => x.classList.remove('rdnow')); if (e) { e.classList.add('rdnow'); const r = e.getBoundingClientRect(); if (r.top < 90 || r.bottom > innerHeight - 90) e.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); } };
-  function stopRead(end) { const had = !!RD; if (RD) RD.tok++; RD = null; if (synth && had) synth.cancel(); mark(null); if (rb) { rb.hidden = true; } rpaint(); if (end) note('סוף העמוד.'); }
-  function move(d) { if (!RD) return; RD.i = Math.min(RD.b.length - 1, Math.max(0, RD.i + d)); RD.p = 0; if (RD.hold) { mark(RD.b[RD.i][0]); rpaint(); } else speak(); }
+  /* Three voices, best first: a recording of the page (study/read/cNN.mp4 + cNN.json with the start of every text),
+     Claude's own voice (only inside Claude), the browser's voice. Chrome on a Mac cuts every Hebrew sentence of the last one after half a second, so it is not used there. */
+  const ra = new Audio(); ra.preload = 'auto'; let rurl = '', rid = '', rtimer = 0, TTS = null, off = false; const RJ = {};
+  try { if (window.claude && window.claude.use) window.claude.use('tts').then(async t => { const l = t && t.languages && await t.languages().catch(() => null); if (!l || !l.some(x => /^(he|iw)/i.test(x))) return; TTS = t; { t.onLine(e => { if (RD && RD.via === 'tts' && e.id && e.id.split('|')[0] === String(RD.tok)) { RD.i = +e.id.split('|')[1]; mark(RD.b[RD.i][0]); rpaint(); } }); } }).catch(() => {}); } catch (e) {}
+  const macChrome = /Macintosh/.test(navigator.userAgent) && /Chrome\//.test(navigator.userAgent) && !navigator.maxTouchPoints;
+  async function recorded(b) {
+    const c = API && document.body.classList.contains('studymode') && chap(); if (!c) return null;
+    try { if (!RJ[c.id]) { const r = await fetch('study/read/' + c.id + '.json'); if (!r.ok) return null; RJ[c.id] = await r.json(); } } catch (e) { return null; }
+    const j = RJ[c.id], at = new Map(j.s.map((x, i) => [x[1], [x[0], i + 1 < j.s.length ? j.s[i + 1][0] : j.d]]));
+    const m = b.filter(x => at.has(x[1])).map(x => [x[0], x[1], null, at.get(x[1])]); return m.length >= b.length * .6 ? { b: m, id: c.id } : null;
+  }
+  async function loadRec(id) {
+    if (rid === id && ra.src) return; const r = await fetch('study/read/' + id + '.mp4'); if (!r.ok) throw Error('load'); const bl = await r.blob();
+    if (rurl) URL.revokeObjectURL(rurl); rurl = URL.createObjectURL(new Blob([bl], { type: 'audio/mp4' })); ra.src = rurl; rid = id;
+    await new Promise((ok, no) => { ra.onloadedmetadata = ok; ra.onerror = () => { rid = ''; no(Error('decode')); }; ra.load(); });
+  }
+  function hush() { clearInterval(rtimer); ra.pause(); if (synth) synth.cancel(); if (TTS && RD && RD.via === 'tts') TTS.stop().catch(() => {}); }
+  function speakRec() {
+    const my = ++RD.tok; clearInterval(rtimer); RD.hold = false; const cur = RD.b[RD.i]; if (!cur) return stopRead(true);
+    ra.currentTime = cur[3][0] + (RD.off || 0); RD.off = 0; ra.playbackRate = store.get('rrate', 1); mark(cur[0]); rpaint();
+    ra.play().catch(e => { if (RD && RD.tok === my) { RD.hold = true; RD.off = 0; rpaint(); rb.msg.textContent = 'מוכן. לחץ המשך'; } });
+    rtimer = setInterval(() => {
+      if (!RD || RD.tok !== my) return clearInterval(rtimer); const c = RD.b[RD.i], t = ra.currentTime;
+      if (!c[0].isConnected || !vis(c[0])) return stopRead();
+      if (ra.paused && !ra.ended) { if (t > c[3][0] + .1) { RD.hold = true; RD.off = t - c[3][0]; clearInterval(rtimer); rpaint(); } return; }
+      if (t < c[3][1] - .12 && !ra.ended) return;
+      const n = RD.b[++RD.i]; if (!n) return stopRead(true);
+      if (ra.ended || Math.abs(n[3][0] - t) > .5) { ra.currentTime = n[3][0]; if (ra.paused) ra.play().catch(() => {}); } mark(n[0]); rpaint();
+    }, 60);
+  }
+  async function speakTts() {
+    const my = ++RD.tok; RD.hold = false; mark(RD.b[RD.i][0]); rpaint(); const rate = Math.min(1.5, Math.max(.7, store.get('rrate', 1)));
+    try {
+      for (let i = RD.i; RD && RD.tok === my && i < RD.b.length; i += 40) await TTS.speak(RD.b.slice(i, i + 40).map((x, n) => ({ text: x[1].slice(0, 1990), id: my + '|' + (i + n) })), { rate, language: 'he' });
+      if (RD && RD.tok === my) stopRead(true);
+    } catch (e) {
+      if (!RD || RD.tok !== my || e && e.reason === 'replaced') return; stopRead(); if (e && e.code === 'stopped') return;
+      if (e && (e.code === 'not_granted' || e.code === 'unavailable')) { TTS = null; off = true; } note(e && e.code === 'rate_limited' ? 'הגעת למכסת ההקראה לשעה הזאת. נסה שוב מאוחר יותר.' : NOREAD);
+    }
+  }
+  const NOREAD = 'אין כאן הקראה לעמוד הזה. יש הקלטה בתצוגת "מרוכז" ובפודקאסט של הפרק.';
+  function stopRead(end) { const had = !!RD; if (had) hush(); if (RD) RD.tok++; RD = null; mark(null); if (rb) { rb.hidden = true; } rpaint(); if (end) note('סוף העמוד.'); }
+  function move(d) { if (!RD) return; RD.i = Math.min(RD.b.length - 1, Math.max(0, RD.i + d)); RD.p = 0; RD.off = 0; if (RD.hold && RD.via !== 'tts') { mark(RD.b[RD.i][0]); rpaint(); } else speak(); }
   function speak() {
+    if (RD.via === 'rec') return speakRec(); if (RD.via === 'tts') return speakTts();
     const my = ++RD.tok; synth.cancel(); RD.hold = false;
     const next = () => {
       if (!RD || RD.tok !== my) return;
@@ -575,18 +617,23 @@ body:not(.studymode)~#rdbar{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
     setTimeout(next, 60);
   }
   async function read() {
-    if (RD) return stopRead(); if (!synth || !window.SpeechSynthesisUtterance) return note('הדפדפן הזה לא תומך בהקראה.');
-    au.pause(); const b = blocks(); if (!b.length) return note('אין כאן טקסט להקראה.');
-    voice = await voices(); if (!voice) return note('אין במכשיר הזה קול בעברית. אפשר להוסיף אותו בהגדרות המערכת.');
+    if (RD) return stopRead(); au.pause(); let b = blocks(); if (!b.length) return note('אין כאן טקסט להקראה.');
+    let via = 'rec', rec = await recorded(b);
+    if (rec) { b = rec.b; if (rid !== rec.id) { note('טוען הקלטה…'); try { await loadRec(rec.id); } catch (e) { rec = null; b = blocks(); } } }
+    if (!rec) {
+      if (TTS) via = 'tts';
+      else { if (off || macChrome || !synth || !window.SpeechSynthesisUtterance) return note(API && document.body.classList.contains('studymode') ? NOREAD : 'אין כאן הקראה לעמוד הזה.'); via = 'web'; voice = await voices(); if (!voice) return note('אין במכשיר הזה קול בעברית. אפשר להוסיף אותו בהגדרות המערכת.'); }
+    }
     let i = b.findIndex(x => x[0].getBoundingClientRect().bottom > 130); if (i < 0) i = 0;
-    RD = { b, i, p: 0, tok: 0, hold: false }; rbar(); clearTimeout(note.t); rhost(); rpaint(); speak();
+    RD = { b, i, p: 0, tok: RT += 1000, hold: false, via }; rbar(); clearTimeout(note.t); rhost(); rpaint(); speak();
   }
+  let RT = 0;
   let rdBtn = null;
   (function wait(n) {
     const lb = document.getElementById('lecbar'); if (!lb) return n < 80 && setTimeout(() => wait(n + 1), 150);
     rdBtn = btn('🔊 הקרא עמוד', 'הקראה בקול מהמקום שבו אתה נמצא בעמוד', e => { e.stopPropagation(); read(); }); rdBtn.id = 'rdBtn'; rdBtn.setAttribute('aria-pressed', 'false'); lb.appendChild(rdBtn);
     lb.addEventListener('click', e => { if (RD && e.target.closest('[data-m]')) stopRead(); }, true);
   })(0);
-  addEventListener('pagehide', () => { if (synth) synth.cancel(); });
-  window.__read = { blocks, read, stop: stopRead };
+  addEventListener('pagehide', () => { ra.pause(); if (synth) synth.cancel(); });
+  window.__read = { blocks, read, stop: stopRead, api: () => API, now: () => RD && { via: RD.via, i: RD.i, n: RD.b.length, hold: RD.hold, t: ra.currentTime, paused: ra.paused, el: ra } };
 })();
