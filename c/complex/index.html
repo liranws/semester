@@ -5955,6 +5955,7 @@ function deco(){
   b.fxAfter=function(p){b.after(p)};s.after(b);b.fxInit()})}
 var pend=false;function go(){deco();new MutationObserver(function(){if(pend)return;pend=true;requestAnimationFrame(function(){pend=false;deco()})}).observe(document.body,{childList:true,subtree:true})}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else go()})();</script>
+<script id="cmxfx">(function(){var K='complex';function add(){var bar=document.getElementById('lecbar');if(!bar||document.getElementById('cmxBtn'))return;var me=document.getElementById('meBtn'),b=document.createElement('button');b.type='button';b.id='cmxBtn';b.dataset.cmx=K;b.textContent='💡 המחשה';b.title='המחשה מצוירת של מושג מהקורס';bar.insertBefore(b,me&&me.parentNode===bar?me:null)}add();new MutationObserver(add).observe(document.body,{childList:true,subtree:true})})();</script>
 <script id="selfprac">(function(){var D={};try{D=JSON.parse(document.getElementById('selfprac-data').textContent)}catch(e){return}
 var CK="complex",esc=function(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;')},HE=/[\u0590-\u05FF]/;
 function ltr(h){return h.replace(/[A-Za-z0-9°(−+][A-Za-z0-9°·\/²³⁴⁻¹₀-₉µ%_^=.,+−\-*() ×→≈|′']*[A-Za-z0-9°)%²³⁴₀-₉]/g,function(m,o){return h.charAt(o-1)!=='&'&&/[A-Za-z0-9]/.test(m)&&m.length>1?'<span dir="ltr" style="unicode-bidi:isolate;white-space:nowrap">'+m+'</span>':m})}
