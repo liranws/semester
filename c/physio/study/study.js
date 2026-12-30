@@ -652,7 +652,9 @@ body:not(.studymode)~#rdbar{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
   let rdBtn = null;
   (function wait(n) {
     const lb = document.getElementById('lecbar'); if (!lb) return n < 80 && setTimeout(() => wait(n + 1), 150);
-    rdBtn = btn('🔊 הקרא עמוד', 'הקראה בקול מהמקום שבו אתה נמצא בעמוד', e => { e.stopPropagation(); read(); }); rdBtn.id = 'rdBtn'; rdBtn.setAttribute('aria-pressed', 'false'); lb.appendChild(rdBtn);
+    rdBtn = btn('🔊 הקרא עמוד', 'הקראה בקול מהמקום שבו אתה נמצא בעמוד', e => { e.stopPropagation(); read(); }); rdBtn.id = 'rdBtn'; rdBtn.setAttribute('aria-pressed', 'false');
+    /* bottom corner, outside <body> so that no view hides it */
+    const st = mk('style'); st.textContent = '#rdBtn{position:fixed;z-index:90;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));min-height:44px;padding:0 16px;border:0;border-radius:99px;background:var(--ink,#1D2B4F);color:var(--paper,#fff);font:700 15px/1 system-ui,Arial,sans-serif;direction:rtl;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer}#rdBtn[aria-pressed=true]{display:none}@media(max-width:700px){#rdBtn{bottom:calc(72px + env(safe-area-inset-bottom,0px))}body.studymode~#rdBtn{bottom:calc(14px + env(safe-area-inset-bottom,0px))}}@media print{#rdBtn{display:none}}'; document.head.append(st); document.documentElement.append(rdBtn);
     lb.addEventListener('click', e => { if (RD && e.target.closest('[data-m]')) stopRead(); }, true);
   })(0);
   addEventListener('pagehide', () => { ra.pause(); if (synth) synth.cancel(); });
