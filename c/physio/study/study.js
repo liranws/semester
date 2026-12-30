@@ -86,7 +86,7 @@ function act(t){const a=t.dataset.nb,v=t.dataset.v;
 function center(){const c=A.R.querySelector('.nbm [data-v="c'+A.cur()+'"]');if(c)c.scrollIntoView({block:'nearest',inline:'nearest'});}
 function init(api){A=api;view=A.st.get('view','brief');if(!VS.some(x=>x[0]===view))view='brief';OPEN.r=1;OPEN['c'+A.cur()]=1;
   const b=document.createElement('div');b.id='nbbar';
-  b.innerHTML='<div class="nbseg" role="group" aria-label="איך ללמוד את החומר">'+VS.map(x=>'<button type="button" data-nb="view" data-v="'+x[0]+'">'+x[1]+'</button>').join('')+'</div><a href="https://notebook.google.com/notebook/'+(NB[A.D.key]||SITE)+'" target="_blank" rel="noopener">🎧 שאלות ופודקאסט בנוטבוק</a>';
+  b.innerHTML='<div class="nbseg" role="group" aria-label="איך ללמוד את החומר">'+VS.map(x=>'<button type="button" data-nb="view" data-v="'+x[0]+'">'+x[1]+'</button>').join('')+'</div>';
   const g=A.R.querySelector('.sgrid');g.parentNode.insertBefore(b,g);
   A.R.addEventListener('click',e=>{const t=e.target.closest('[data-nb]');if(t)act(t);});
   A.R.addEventListener('keydown',e=>{const f=e.target.closest&&e.target.closest('.nbc');if(f&&(e.key==='Enter'||e.key===' ')){e.preventDefault();act(f);}});
