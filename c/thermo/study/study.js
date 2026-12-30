@@ -761,16 +761,15 @@ body:not(.studymode)~#rdbar{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
       if (TTS) via = 'tts';
       else { if (off || macChrome || !synth || !window.SpeechSynthesisUtterance) return note(API && document.body.classList.contains('studymode') ? NOREAD : 'אין כאן הקראה לעמוד הזה.'); via = 'web'; voice = await voices(); if (!voice) return note('אין במכשיר הזה קול בעברית. אפשר להוסיף אותו בהגדרות המערכת.'); }
     }
-    let i = b.findIndex(x => x[0].getBoundingClientRect().bottom > 130); if (i < 0) i = 0;
-    RD = { b, i, p: 0, tok: RT += 1000, hold: false, via }; rbar(); clearTimeout(note.t); rhost(); rpaint(); speak();
+    RD = { b, i: 0, p: 0, tok: RT += 1000, hold: false, via }; rbar(); clearTimeout(note.t); rhost(); rpaint(); speak();
   }
   let RT = 0;
   let rdBtn = null;
   (function wait(n) {
     const lb = document.getElementById('lecbar'); if (!lb) return n < 80 && setTimeout(() => wait(n + 1), 150);
-    rdBtn = btn('🔊 הקרא עמוד', 'הקראה בקול מהמקום שבו אתה נמצא בעמוד', e => { e.stopPropagation(); read(); }); rdBtn.id = 'rdBtn'; rdBtn.setAttribute('aria-pressed', 'false');
-    /* bottom corner, outside <body> so that no view hides it */
-    const st = mk('style'); st.textContent = '#rdBtn{position:fixed;z-index:90;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));min-height:44px;padding:0 16px;border:0;border-radius:99px;background:var(--ink,#1D2B4F);color:var(--paper,#fff);font:700 15px/1 system-ui,Arial,sans-serif;direction:rtl;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer}#rdBtn[aria-pressed=true]{display:none}@media(max-width:700px){#rdBtn{bottom:calc(72px + env(safe-area-inset-bottom,0px))}body.studymode~#rdBtn{bottom:calc(14px + env(safe-area-inset-bottom,0px))}}@media print{#rdBtn{display:none}}'; document.head.append(st); document.documentElement.append(rdBtn);
+    rdBtn = btn('🔊 הקרא עמוד', 'הקראה בקול מתחילת העמוד', e => { e.stopPropagation(); read(); }); rdBtn.id = 'rdBtn'; rdBtn.setAttribute('aria-pressed', 'false');
+    /* a quiet link after the page, outside <body> so that no view hides it */
+    const st = mk('style'); st.textContent = '#rdBtn{display:block;margin:4px auto calc(84px + env(safe-area-inset-bottom,0px));min-height:36px;padding:0 12px;border:0;background:none;color:var(--ink,#1D2B4F);opacity:.55;font:13px/1 system-ui,Arial,sans-serif;direction:rtl;text-decoration:underline;text-underline-offset:3px;cursor:pointer}#rdBtn:hover,#rdBtn:focus-visible{opacity:1}#rdBtn[aria-pressed=true]{display:none}@media print{#rdBtn{display:none}}'; document.head.append(st); document.documentElement.append(rdBtn);
     lb.addEventListener('click', e => { if (RD && e.target.closest('[data-m]')) stopRead(); }, true);
   })(0);
   addEventListener('pagehide', () => { ra.pause(); if (synth) synth.cancel(); });
