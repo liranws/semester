@@ -872,7 +872,7 @@ const flight=()=>{if(still||document.body.classList.contains('no-plane')||window
 window.__flight=flight;setTimeout(flight,500);(function again(){setTimeout(()=>{flight();again()},150000+Math.random()*90000)})();}
 
 /* 24.12.2026: הרשמה, כניסה, חשבון ויציאה. בלי סיסמה: מי שנכנס מזוהה לפי חשבון Claude שלו */
-{const q=document.createElement('dialog');q.id='auth';q.setAttribute('aria-labelledby','auH');document.body.appendChild(q);
+if(0){const q=document.createElement('dialog');q.id='auth';q.setAttribute('aria-labelledby','auH');document.body.appendChild(q);
 const COL=['#1c3fe0','#d3186f','#0b6f78','#5b2bb5','#8a1c2b','#0f4a3a'];let me=null,ref=null,look='wait',scr='',dr={};
 try{me=JSON.parse(mem.get('me'))}catch{}
 const inn=()=>mem.get('in')==='1'&&me&&me.n,ini=m=>`<i class="av" style="background:${COL[m.c]||COL[0]}">${esc([...m.n.trim()][0]||'')}</i>`;
